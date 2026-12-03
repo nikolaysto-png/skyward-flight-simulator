@@ -43,11 +43,34 @@ function tiles(x:number,z:number,distance:number,maxDetail:number,enhanced:boole
   for(let j=-3;j<3;j++) for(let i=-3;i<3;i++) visit(i*65536,j*65536,65536);
   return result.sort((a,b)=>Math.hypot(a.x+a.size/2-x,a.z+a.size/2-z)-Math.hypot(b.x+b.size/2-x,b.z+b.size/2-z));
 }
-function createGround(s:Tile) {
+function createGround(s:Tile,neighbors:Tile[]) {
   const pos:number[]=[], col:number[]=[], idx:number[]=[];
   const n=s.detail,stride=n+1,d=s.size/n;
   for(let j=0;j<=n;j++) for(let i=0;i<=n;i++) {
-    const x=s.x+i*d,z=s.z+j*d,y=heightAt(x,z);
+    const x=s.x+i*d,z=s.z+j*d;
+    let y=heightAt(x,z);
+    // Match fine tile edges to the coarser neighbor's sampled surface. This removes
+    // T-junction cracks when the view changes terrain level of detail.
+    const edges:[boolean,number,number][]=[
+      [i===0,s.x,z], [i===n,s.x+s.size,z], [j===0,s.z,x], [j===n,s.z+s.size,x]
+    ];
+    for(let edge=0;edge<edges.length;edge++) {
+      const [onEdge,fixed,along]=edges[edge];
+      if(!onEdge) continue;
+      const neighbor=neighbors.find(v=>edge===0?v.x+v.size===fixed&&along>=v.z&&along<=v.z+v.size:
+        edge===1?v.x===fixed&&along>=v.z&&along<=v.z+v.size:
+        edge===2?v.z+v.size===fixed&&along>=v.x&&along<=v.x+v.size:
+        v.z===fixed&&along>=v.x&&along<=v.x+v.size);
+      if(!neighbor) continue;
+      const step=neighbor.size/neighbor.detail;
+      if(step<=d*1.001) continue;
+      const start=edge<2?neighbor.z:neighbor.x,end=start+neighbor.size;
+      const a=clamp(start+Math.floor((along-start)/step)*step,start,end);
+      const b=Math.min(end,a+step),blend=b===a?0:(along-a)/(b-a);
+      const h0=edge<2?heightAt(fixed,a):heightAt(a,fixed);
+      const h1=edge<2?heightAt(fixed,b):heightAt(b,fixed);
+      y=h0+(h1-h0)*blend;
+    }
     const p=terrainPalette(x,z,y);
     const base=colorOf(p.color);
     const jitter=1+(noise(x/101,z/101)-.5)*p.spread+(noise(x/2200,z/2200)-.5)*.11;
@@ -174,6 +197,7 @@ function roads(s:Tile,g:T.Group) {
 export class Terrain {
   private readonly chunks=new Map<string,Chunk>();
   private queue:Tile[]=[];
+  private currentTiles:Tile[]=[];
   private staged=new Map<string,Chunk>();
   private wanted=new Set<string>();
   private lastX=Infinity;private lastZ=Infinity;private signature='';
@@ -184,6 +208,7 @@ export class Terrain {
     if(Math.hypot(x-this.lastX,z-this.lastZ)>1050||signature!==this.signature) {
       this.lastX=x;this.lastZ=z;this.signature=signature;
       const render=tiles(x,z,distance,detail,enhanced);
+      this.currentTiles=render;
       this.wanted=new Set(render.map(s=>s.key));
       for(const [key,c] of this.staged) {
         if(!this.wanted.has(key)) {this.recycle(c.group);this.staged.delete(key);}
@@ -198,7 +223,10 @@ export class Terrain {
       const old=this.staged.get(spec.key);
       if(old) this.recycle(old.group);
       const group=this.pool.pop()??new T.Group();
-      group.add(createGround(spec));
+      const neighbors=this.currentTiles.filter(v=>v!==spec&&(
+        ((v.x+v.size===spec.x||spec.x+spec.size===v.x)&&Math.min(v.z+v.size,spec.z+spec.size)>Math.max(v.z,spec.z))||
+        ((v.z+v.size===spec.z||spec.z+spec.size===v.z)&&Math.min(v.x+v.size,spec.x+spec.size)>Math.max(v.x,spec.x))));
+      group.add(createGround(spec,neighbors));
       if(spec.objects) scenery(spec,group);
       roads(spec,group);
       this.staged.set(spec.key,{spec,group});

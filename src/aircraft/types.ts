@@ -19,6 +19,7 @@ export interface Aircraft {
   fuel: number;
   engine: {
     kind: 'prop' | 'jet' | 'fighter';
+    piston?: boolean;
     power: number;
     afterburn?: number;
     reverse?: boolean;

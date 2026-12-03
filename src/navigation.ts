@@ -114,7 +114,7 @@ export class Navigation {
     return this.arrivalHeading;
   }
 }
-export function createSpawn(aircraft:Aircraft, nav:Navigation, mode:number, start:number, fuelLoad:number):Spawn {
+export function createSpawn(aircraft:Aircraft, nav:Navigation, mode:number, start:number, fuelLoad:number, payload=aircraft.payload):Spawn {
   const dep=selection(nav.settings.from,nav.settings.departure);
   const arr=selection(nav.settings.to,nav.settings.arrival);
   if(mode===1) start=1;
@@ -122,9 +122,9 @@ export function createSpawn(aircraft:Aircraft, nav:Navigation, mode:number, star
   if(mode===3||mode===6) start=2;
   if(mode===4) start=3;
   const ground = start===0||start===1;
-  const mass=Math.min(aircraft.maxMass,aircraft.empty+aircraft.payload+aircraft.fuel*fuelLoad);
+  const mass=Math.min(aircraft.maxMass,aircraft.empty+payload+aircraft.fuel*fuelLoad);
   const takeoffFlaps=aircraft.id==='boeing'?3:aircraft.id==='globemaster'?2:1;
-  const flaps=start===3?Math.max(2,aircraft.flaps.length-2):start===0?takeoffFlaps:0;
+  const flaps=Math.min(aircraft.flaps.length-1, start===3?Math.max(2,aircraft.flaps.length-2):start===0?takeoffFlaps:0);
   const flap=aircraft.flaps[flaps]/40;
   const geometry=start===3?arr:dep;
   let position=runwayPoint(geometry.a,geometry.r,start===3?-geometry.r.length/2-6700:-geometry.r.length/2+84,0,geometry.reverse);
@@ -154,7 +154,7 @@ export function createSpawn(aircraft:Aircraft, nav:Navigation, mode:number, star
     const cl=mass*G/qa;
     const alpha=clamp((cl-aircraft.aero.cl0-.84*flap)/aircraft.aero.liftSlope,-.08,.23);
     const drag=qa*(aircraft.aero.cd0+aircraft.aero.induced*cl*cl+.088*flap*flap+(start===3?.021:0));
-    const available=engine.kind==='prop'?engine.power*.84*(rho/1.225)**.57/Math.hypot(speed,35):engine.positions.length*engine.power*(rho/1.225)**.7*(1-speed/340*.12);
+    const available=engine.kind==='prop'?engine.positions.length*engine.power*.84*(rho/1.225)**.57/Math.hypot(speed,35):engine.positions.length*engine.power*(rho/1.225)**.7*(1-speed/340*.12);
     pitch=alpha+flightPath;
     throttle=clamp((drag+mass*G*Math.sin(flightPath))/available-(engine.kind==='prop'?.021:.045),.04,.94);
     trim=clamp(aircraft.aero.stability[0]*(alpha-.045-.024*flap)/aircraft.aero.authority[0],-.16,.16);

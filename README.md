@@ -2,6 +2,10 @@
 
 Skyward is a keyboard-controlled 3D flight simulator. It runs in a desktop browser and generates its aircraft, scenery, weather visuals and sound locally.
 
+[Play Skyward Flight Simulator](https://nikolaysto-png.github.io/skyward-flight-simulator/)
+
+Choose from eight aircraft, including the Cessna 172 Skyhawk trainer, Beechcraft Baron G58 twin and Pitts S-2C aerobatic biplane. Adjust fuel and payload on the departure screen. Press **1** in flight for the pilot-seat instrument panel. Press **U** for the takeoff, climb or landing checklist. Aircraft systems are checked automatically and you can tick the briefing items yourself.
+
 ## Run locally
 
 Install Node.js 22.13 or newer with npm. Use a current desktop browser with WebGL 2 and hardware acceleration enabled.
@@ -46,7 +50,8 @@ The production files are in `dist/`. Serve that directory with a local static se
 | F / V | Extend / retract flaps one stage |
 | R / T | Ground reverse on the 737 and C-17 / afterburner on the MiG-29 |
 | I | Start or shut down all engines |
-| C | Cycle chase, cinematic, fixed rear, forward and fly-by views |
+| C / 1 | Cycle all views / switch between cockpit and chase |
+| U | Open the flight checklist |
 | M / H | Open navigation map / toggle HUD |
 | J / K | Toggle autopilot / restart current flight |
 | Escape | Pause or close the current panel |
@@ -79,3 +84,7 @@ Published dimensions and operating weights informed the fleet configurations. Ae
 - [National Museum of the U.S. Air Force MiG-29A fact sheet](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/197174/mikoyan-gurevich-mig-29a/)
 - [Boeing 737 Next Generation characteristics](https://www.boeing.com/commercial/737ng)
 - [Boeing C-17 Globemaster III specifications](https://www.boeing.com/content/theboeingcompany/us/en/defense/tankers-and-transports/c-17-globemaster.html)
+
+- [Textron Aviation Cessna Skyhawk](https://cessna.txtav.com/en/piston/cessna-skyhawk)
+- [Textron Aviation Baron G58 specifications](https://txtav.com/-/media/textron-aviation/images/demo-downloads/baron/baron-g58-specification-and-description.pdf)
+- [Aviat Pitts S-2C specifications](https://aviataircraft.com/aviat-aircraft-pitts/)

@@ -70,7 +70,7 @@ h1 {font-size:clamp(2.15rem,4vw,3rem);font-weight:640;letter-spacing:-.053em;lin
 .fleet-title {display:flex;align-items:center;justify-content:space-between;margin:19px 0 10px}
 .fleet-title h2 {font-size:19px;font-weight:670;letter-spacing:-.02em}
 .fleet-title>span,.setup-footer {font:600 10px var(--mono);letter-spacing:.08em;color:#a2aea3}
-.fleet-list {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.fleet-list {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .aircraft-button {height:97px;text-align:left;border:1px solid #33413b;border-radius:8px;background:#171e1d;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;position:relative;padding:7px 11px 9px;min-width:0;color:#aebcb1}
 .aircraft-button:hover {background:#232b27;border-color:#788778}
 .aircraft-button[aria-pressed=true] {border-color:#dba365;background:#292820;color:#f6cb90}
@@ -325,3 +325,15 @@ kbd {display:inline-block;white-space:nowrap;border:1px solid #4d5a50;border-rad
   .map-sidebar {overflow:visible}
   .settings-menu {gap:11px}
 }
+
+#cockpit-panel {position:absolute;inset:auto 0 0;height:clamp(120px,24vh,215px);background:linear-gradient(180deg,#454a48,#293131 32%,#192022);border-radius:48% 48% 0 0 / 19% 19% 0 0;box-shadow:0 -7px 0 #161c1d,0 -10px 0 #3c4444;display:flex;align-items:center;justify-content:center;gap:14px;padding-top:12px}
+#cockpit-gauges {width:min(73vw,660px);height:94%;object-fit:contain}
+.deck-controls {display:grid;gap:6px;max-width:100px}
+.cockpit .attitude,.cockpit .side-instrument,.cockpit .lower-left {display:none}
+.cockpit .mini-wrap,.cockpit #ils {bottom:calc(clamp(120px,24vh,215px) + 10px)}
+.cockpit .live-tools {bottom:calc(clamp(120px,24vh,215px) + 14px)}
+#check-items {display:grid}
+#check-items label {display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #536259}
+#check-items input {accent-color:#e7ad6c;width:16px;height:16px}
+#check-items span {display:grid;gap:4px} #check-items small,#check-summary {color:#b4c6bc}
+@media(max-width:520px){.fleet-list {grid-template-columns:repeat(2,minmax(0,1fr))}.deck-controls {gap:3px}.deck-controls button {font-size:10px}.current-flight strong {max-width:95px}}

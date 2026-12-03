@@ -5,11 +5,13 @@ import { clamp } from './math.ts';
 const groundMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.97});
 groundMaterial.onBeforeCompile=(shader)=>{
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 landPosition;')
-    .replace('#include <begin_vertex>','#include <begin_vertex>\nlandPosition = position;');
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nlandPosition = vec3(uv.x, position.y, uv.y);');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 landPosition;')
     .replace('#include <color_fragment>',`#include <color_fragment>
-      float grains = sin(landPosition.x*0.24+sin(landPosition.z*0.13))*sin(landPosition.z*0.374);
-      float rows = sin(landPosition.x*0.35+landPosition.z*0.19);
+      vec2 footprint = fwidth(landPosition.xz);
+      float filterGrain = 1.0-smoothstep(0.7,2.7,dot(footprint,vec2(.24,.374)));
+      float grains = filterGrain*sin(landPosition.x*0.24+sin(landPosition.z*0.13))*sin(landPosition.z*0.374);
+      float rows = sin(landPosition.x*0.35+landPosition.z*0.19)*(1.0-smoothstep(.7,2.7,dot(footprint,vec2(.35,.19))));
       float fadeDetail=1.0-smoothstep(1500.0, 6200.0, length(vViewPosition));
       diffuseColor.rgb *= 1.0+fadeDetail*(0.062*grains+0.026*rows);`);
 };
@@ -85,6 +87,9 @@ function createGround(s:Tile) {
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  const uv:number[]=[];
+  for(let i=0;i<pos.length;i+=3) uv.push(pos[i]+s.x,pos[i+2]+s.z);
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
   geo.setIndex(idx);geo.computeVertexNormals();
   const mesh=new T.Mesh(geo,groundMaterial);mesh.receiveShadow=true;
@@ -148,19 +153,25 @@ function roads(s:Tile,g:T.Group) {
   if(s.size>16384) return;
   const vertices:number[]=[], index:number[]=[], bridges:Instance[]=[];
   const draw=(road:(u:number)=>[number,number],start:number,end:number,width:number)=>{
-    let continuity=false;
-    for(let u=start;u<=end;u+=98) {
-      const [x,z]=road(u);
-      if(x<s.x-110||x>s.x+s.size+110||z<s.z-110||z>s.z+s.size+110||x>coast(z)-260||
-          airports.some(a=>Math.abs(x-a.x)<1700&&Math.abs(z-a.z)<a.runways[0].length/2+420)) {continuity=false;continue;}
-      const [nx,nz]=road(u+98), length=Math.hypot(nx-x,nz-z);
-      const px=-(nz-z)/length*width*.5,pz=(nx-x)/length*width*.5;
-      const low=heightAt(x,z), y=Math.max(2.2,low)+.62;
+    // Adjacent tiles share a global sample grid. Each segment belongs to one tile.
+    for(let u=Math.floor(start/98)*98;u<=end;u+=98) {
+      const [x,z]=road(u),[nx,nz]=road(u+98);
+      const mx=(x+nx)/2,mz=(z+nz)/2;
+      if(mx<s.x||mx>=s.x+s.size||mz<s.z||mz>=s.z+s.size||mx>coast(mz)-260||
+        airports.some(a=>Math.abs(mx-a.x)<1700&&Math.abs(mz-a.z)<a.runways[0].length/2+420)) continue;
       const n=vertices.length/3;
-      vertices.push(x+px-s.x,y,z+pz-s.z,x-px-s.x,y,z-pz-s.z);
-      if(continuity) index.push(n-2,n-1,n,n-1,n+1,n);
-      continuity=true;
-      if(low<2&&Math.abs(z-river(x))<800) bridges.push({x:x-s.x,y:1.75,z:z-s.z,w:width*.95,h:2.5,d:Math.hypot(nx-x,nz-z)+10,yaw:Math.atan2(nx-x,nz-z),color:'#727a77'});
+      for(const t of [u,u+98]) {
+        const [cx,cz]=road(t),[ax,az]=road(t-1),[bx,bz]=road(t+1);
+        const scale=width*.5/Math.hypot(bx-ax,bz-az),px=-(bz-az)*scale,pz=(bx-ax)*scale;
+        for(const side of [1,-1]) {
+          const vx=cx+side*px,vz=cz+side*pz;
+          vertices.push(vx-s.x,Math.max(2.2,heightAt(vx,vz))+.62,vz-s.z);
+        }
+      }
+      index.push(n,n+1,n+2,n+1,n+3,n+2);
+      if(heightAt(mx,mz)<2&&Math.abs(mz-river(mx))<800) {
+        bridges.push({x:mx-s.x,y:1.55,z:mz-s.z,w:width*.95,h:2.2,d:Math.hypot(nx-x,nz-z),yaw:Math.atan2(nx-x,nz-z),color:'#727a77'});
+      }
     }
   };
   draw(z=>[coast(z)-7000+Math.sin(z/19400)*3600,z],s.z-196,s.z+s.size+196,24);
@@ -175,6 +186,7 @@ function roads(s:Tile,g:T.Group) {
 export class Terrain {
   private readonly chunks=new Map<string,Chunk>();
   private queue:Tile[]=[];
+  private staged=new Map<string,Chunk>();
   private wanted=new Set<string>();
   private lastX=Infinity;private lastZ=Infinity;private signature='';
   private readonly pool:T.Group[]=[];
@@ -185,21 +197,33 @@ export class Terrain {
       this.lastX=x;this.lastZ=z;this.signature=signature;
       const render=tiles(x,z,distance,detail,enhanced);
       this.wanted=new Set(render.map(s=>s.key));
+      for(const [key,c] of this.staged) {
+        if(!this.wanted.has(key)) {this.recycle(c.group);this.staged.delete(key);}
+      }
       this.queue=render.filter(s=>{
-        const chunk=this.chunks.get(s.key);
+        const chunk=this.staged.get(s.key)??this.chunks.get(s.key);
         return !chunk||Math.abs(chunk.spec.detail-s.detail)>8||chunk.spec.objects!==s.objects;
       });
     }
     for(let n=0;n<(prime?17:2)&&this.queue.length;n++) {
       const spec=this.queue.shift()!;
-      const old=this.chunks.get(spec.key);
+      const old=this.staged.get(spec.key);
       if(old) this.recycle(old.group);
       const group=this.pool.pop()??new T.Group();
       group.add(createGround(spec));
       if(spec.objects) scenery(spec,group);
       roads(spec,group);
-      this.group.add(group);
-      this.chunks.set(spec.key,{spec,group});
+      this.staged.set(spec.key,{spec,group});
+    }
+    // Swap the complete coverage between frames so parent and child surfaces never overlap.
+    if(!this.chunks.size||!this.queue.length) {
+      for(const [key,c] of this.staged) {
+        const old=this.chunks.get(key);
+        if(old) this.recycle(old.group);
+        this.group.add(c.group);
+        this.chunks.set(key,c);
+      }
+      this.staged.clear();
     }
     for(const [key,c] of this.chunks) {
       if(!this.wanted.has(key)&&this.queue.length===0) {

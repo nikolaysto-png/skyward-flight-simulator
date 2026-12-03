@@ -4,4 +4,6 @@ import { fulcrum } from './fulcrum.ts';
 import { boeing } from './boeing.ts';
 import { globemaster } from './globemaster.ts';
 
-export const fleet = [tractor, caravan, fulcrum, boeing, globemaster];
+import { skyhawk, baron, pitts } from './light-aircraft.ts';
+
+export const fleet = [tractor, caravan, fulcrum, boeing, globemaster, skyhawk, baron, pitts];

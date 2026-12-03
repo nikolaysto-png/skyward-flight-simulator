@@ -28,8 +28,9 @@ const icons:Record<string,string>={
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>'
 };
 export const icon=(name:string,size=18)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
+icons.list='<path d="m3 6 2 2 3-4m3 3h10M3 14l2 2 3-4m3 3h10"/>';
 const logo='<span class="brand-mark">'+icon('plane',21)+'</span><span class="brand-name">SKYWARD<small>FLIGHT SIMULATOR</small></span>';
-const short=['AT-802','Grand Caravan','MiG-29','737-800','C-17'];
+const short=['AT-802','Grand Caravan','MiG-29','737-800','C-17','Skyhawk','Baron G58','Pitts S-2C'];
 const outlines=[
   'M53 7 57 16 58 26 96 31 97 36 58 34 57 45 67 50 66 53 53 51 40 53 39 50 49 45 48 34 9 36 10 31 48 26 49 16Z',
   'M53 4 58 17 58 24 94 23 98 27 96 32 58 33 58 44 70 49 69 53 54 51 38 53 37 49 48 44 48 33 10 32 8 27 12 23 48 24 48 17Z',
@@ -37,6 +38,11 @@ const outlines=[
   'M53 3 57 11 58 25 94 40 94 45 58 35 58 46 69 52 70 55 54 52 37 55 37 52 48 46 48 35 12 45 12 40 48 25 49 11Z',
   'M53 3 60 12 62 25 98 39 99 44 62 38 61 46 74 51 73 55 53 53 33 55 32 51 45 46 44 38 7 44 8 39 44 25 46 12Z'
 ];
+outlines.push(
+  'M53 6 57 14 58 22 89 23 95 27 92 31 58 31 56 44 66 48 65 51 53 49 41 51 40 48 50 44 48 31 14 31 11 27 17 23 48 22 49 14Z',
+  'M53 4 57 13 58 23 67 26 69 14 73 14 75 28 94 32 96 36 73 34 71 39 68 33 58 31 56 44 69 50 68 53 53 50 38 53 37 50 50 44 48 31 38 33 35 39 33 34 10 36 12 32 31 28 33 14 37 14 39 26 48 23 49 13Z',
+  'M53 8 58 14 58 21 82 20 85 23 83 27 58 28 58 30 80 31 81 35 57 36 56 42 65 45 64 49 53 48 42 49 41 45 50 42 49 36 25 35 26 31 48 30 48 28 23 27 21 23 24 20 48 21 48 14Z'
+);
 const silhouette=(i:number)=>'<svg viewBox="0 0 106 60" aria-hidden="true"><path d="'+outlines[i]+'" fill="currentColor"/><path d="M51 12h4v13h-4z" fill="#192322" opacity=".65"/></svg>';
 const options=(items:readonly string[])=>items.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('');
 const select=(id:string,label:string,items:readonly string[],prefix='')=>'<label class="field"><span>'+label+'</span><span class="select-box">'+(prefix?icon(prefix,15):'')+'<select id="'+id+'">'+options(items)+'</select>'+icon('drop',14)+'</span></label>';
@@ -71,8 +77,8 @@ export function mount(app:HTMLElement) {
               <div class="aircraft-details"><div><small>WINGSPAN</small><strong id="plane-span"></strong></div><div><small>CRUISE</small><strong id="plane-speed"></strong></div><div><small>ENGINES</small><strong id="plane-engine"></strong></div><div><small>MAX WEIGHT</small><strong id="plane-mass"></strong></div></div>
             </div>
           </div>
-          <div class="fleet-title"><h2>Aircraft</h2><span>5 AIRFRAMES</span></div>
-          <div class="fleet-list" id="fleet">${fleet.map((a,i)=>'<button type="button" class="aircraft-button" data-aircraft="'+i+'" aria-pressed="false" aria-label="'+a.name+'">'+silhouette(i)+'<strong>'+short[i]+'</strong><span>'+['Crop duster','Turboprop','Fighter','Airliner','Transport'][i]+'</span></button>').join('')}</div>
+          <div class="fleet-title"><h2>Aircraft</h2><span>${fleet.length} AIRFRAMES</span></div>
+          <div class="fleet-list" id="fleet">${fleet.map((a,i)=>'<button type="button" class="aircraft-button" data-aircraft="'+i+'" aria-pressed="false" aria-label="'+a.name+'">'+silhouette(i)+'<strong>'+short[i]+'</strong><span>'+a.type+'</span></button>').join('')}</div>
         </section>
         <section class="setup-panel" aria-label="Departure settings">
           <div class="panel-top"><span class="panel-icon">${icon('direction',20)}</span><div><h2>Departure</h2><p>Configure your flight</p></div></div>
@@ -82,7 +88,8 @@ export function mount(app:HTMLElement) {
             <div class="split-fields">${select('setup-position','Starting position',starts)}${select('setup-runway','Runway',[])}</div>
             <div class="form-divider"></div>
             <div class="split-fields">${select('setup-weather','Weather',climates.map(c=>c.name),'cloud')}${select('setup-time','Time of day',daylight.map(d=>d.name),'sun')}</div>
-            <label class="fuel-field" for="setup-fuel"><span>Fuel load</span><strong id="fuel-pct">60%</strong><input id="setup-fuel" type="range" min="2" max="100" step="1" value="60"><small id="fuel-weight"></small></label>
+            <label class="fuel-field" for="setup-fuel"><span>Fuel load</span><strong id="fuel-pct">60%</strong><input id="setup-fuel" type="range" min="2" max="100" step="1" value="60"></label>
+            <label class="fuel-field" for="setup-payload"><span>Payload</span><strong id="payload-value"></strong><input id="setup-payload" type="range" min="0" max="100" step="1"><small id="fuel-weight"></small></label>
             <label class="switch-row"><div><strong>Flight assistance</strong><small>Bank and stall recovery assistance</small></div><input id="setup-assist" type="checkbox" class="switch"></label>
           </div>
           <div class="panel-launch"><button class="launch" id="start-flight" type="button">${icon('play',22)} Start flight ${icon('chevron',17)}</button><div class="launch-foot"><kbd>Enter</kbd> to start <span>•</span> <button type="button" id="setup-route">Plan a route</button></div></div>
@@ -98,7 +105,7 @@ export function mount(app:HTMLElement) {
       <div class="current-flight"><strong id="live-name"></strong><small id="live-mode"></small></div>
       <nav aria-label="In-flight panels">
         ${keyButton('C','Camera','hud-camera','camera')}${keyButton('M','Map','hud-map','map')}${keyButton('','Engines','hud-engines','engine')}
-        ${keyButton('J','Autopilot','hud-ap','direction')}${keyButton('Esc','Pause','hud-pause','pause')}
+        ${keyButton('U','Checklist','hud-checklist','list')}${keyButton('J','Autopilot','hud-ap','direction')}${keyButton('Esc','Pause','hud-pause','pause')}
       </nav>
     </header>
     <div id="instruments">
@@ -137,6 +144,10 @@ export function mount(app:HTMLElement) {
       <label class="switch-row"><strong>Autothrottle</strong><input type="checkbox" class="switch" id="ap-at" checked></label>
       <label class="switch-row"><strong>Flight director</strong><input type="checkbox" class="switch" id="ap-fd" checked></label><button class="secondary" id="ap-capture" type="button">Capture current settings</button>
     </div>
+    <div id="cockpit-panel" hidden><div class="deck-glare"></div><canvas id="cockpit-gauges" width="1080" height="264" aria-label="Cockpit airspeed, attitude, altitude and heading"></canvas><div class="deck-controls"><button class="secondary" id="deck-checks">Checklist</button><button class="secondary" id="deck-ap">Autopilot</button></div></div>
+    <div class="side-drawer" id="checklist-panel" hidden><header><h2>Flight checklist</h2><button class="icon-button" data-drawer="checklist-panel" aria-label="Close checklist">${icon('close',16)}</button></header>
+      ${select('check-phase','Phase',['Before takeoff','Climb and cruise','Before landing'])}
+      <div id="check-items"></div><small id="check-summary"></small></div>
     <div id="debug" hidden></div>
   </main>
   ${dialog('controls-overlay','Controls','KEYBOARD & MOUSE',`<div class="control-grid">${controls}</div><div class="dialog-note">${icon('orbit',18)} Drag to orbit the chase camera. Scroll to adjust the camera distance.</div>`)}

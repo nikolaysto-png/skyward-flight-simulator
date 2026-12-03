@@ -26,6 +26,7 @@ export class FlightPhysics {
   readonly tele:Telemetry = {speed:0,groundSpeed:0,ias:0,alpha:0,beta:0,pitch:0,bank:0,heading:0,agl:0,g:1,mach:0,vs:0,stall:false,overspeed:false,terrain:false,contact:false};
   readonly engines;
   readonly events: FlightEvent[]=[];
+  readonly payload:number;
   mass=0; fuel=0; initialFuel=0; time=0; distance=0; maxAlt=0; maxSpeed=0; landingRate:number|null=null;
   gear=1; gearDown=true; gearDamage=false; flaps=0; flapStage=0; trim=0; parking=false; reverse=false; afterburn=false; crashed=false;
   throttle=0; weather=1; crosswind=false;
@@ -48,11 +49,12 @@ export class FlightPhysics {
   private readonly angles=new Euler(0,0,0,'YXZ');
   private airSince=0;
 
-  constructor(aircraft:Aircraft, spawn:Spawn, fuelLoad:number) {
+  constructor(aircraft:Aircraft, spawn:Spawn, fuelLoad:number, payload=aircraft.payload) {
     this.aircraft=aircraft;
     const a=aircraft;
     this.fuel=this.initialFuel=a.fuel*clamp(fuelLoad,.02,1);
-    this.mass=Math.min(a.maxMass,a.empty+a.payload+this.fuel);
+    this.payload=clamp(payload,0,Math.max(0,a.maxMass-a.empty-this.fuel));
+    this.mass=a.empty+this.payload+this.fuel;
     this.position.copy(spawn.position);
     this.previous.copy(this.position);
     this.rotation.setFromEuler(this.angles.set(spawn.pitch,-spawn.heading,0,'YXZ'));
@@ -173,7 +175,7 @@ export class FlightPhysics {
       this.torque.add(this.scratch.crossVectors(this.lever,this.bodyForce).multiplyScalar(.50));
     }
     this.fuel=Math.max(0,this.fuel-burn*dt);
-    this.mass=Math.min(a.maxMass,a.empty+a.payload+this.fuel);
+    this.mass=a.empty+this.payload+this.fuel;
     let contacts=0, deepest=0, hardRate=0;
     if(this.gear>.68 && agl<a.gear.height+a.length*.23&&!this.gearDamage) {
       const share=this.mass/a.gear.wheels.length;

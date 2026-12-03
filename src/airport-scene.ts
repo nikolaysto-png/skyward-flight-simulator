@@ -6,6 +6,12 @@ const box=new T.BoxGeometry(1,1,1);
 const paint=(color:string,roughness=.86)=>new T.MeshStandardMaterial({color,roughness});
 const asphalt=paint('#444b48'), apron=paint('#777d75'), concrete=paint('#a8aba0'), roof=paint('#66747a');
 const white=paint('#e9ecdb'), yellow=paint('#d7ba62'), grass=paint('#73815a'), window=paint('#344f58',.31);
+// Pull successive ground layers forward in depth-buffer units at long viewing distances.
+for(const [material,layer] of [[apron,1],[asphalt,2],[grass,2],[yellow,3],[white,4]] as const) {
+  material.polygonOffset=true;
+  material.polygonOffsetFactor=-layer*.12;
+  material.polygonOffsetUnits=-layer*3;
+}
 const daylights: T.MeshBasicMaterial[]=[];
 const light=(color:string)=>{
   const m=new T.MeshBasicMaterial({color,toneMapped:false});
@@ -36,8 +42,8 @@ function numberSign(a:Airport,r:Runway,reverse:boolean,g:T.Group) {
   const canvas=document.createElement('canvas');canvas.width=192;canvas.height=192;
   const ctx=canvas.getContext('2d')!;ctx.font='bold 145px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillStyle='#edeee0';ctx.fillText(runwayNumber(r,reverse),96,96);
-  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
-  const m=new T.Mesh(new T.PlaneGeometry(19,23),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));
+  const tex=new T.CanvasTexture(canvas);tex.anisotropy=4;tex.colorSpace=T.SRGBColorSpace;
+  const m=new T.Mesh(new T.PlaneGeometry(19,23),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-.65,polygonOffsetUnits:-16}));
   m.rotation.order='YXZ';m.rotation.set(-Math.PI/2,-(r.heading+180*Number(reverse))*DEG,0);
   m.position.copy(runwayPoint(a,r,-r.length/2+63,0,reverse)).sub(new T.Vector3(a.x,a.elev,a.z));m.position.y=.17;
   g.add(m);
@@ -59,7 +65,7 @@ export function makeAirports() {
         const p=runwayPoint(a,r,along,across,rev);
         batch.add(m,p.x-a.x,y,p.z-a.z,width,h,length,-(r.heading+(rev?180:0))*DEG);
       };
-      path(r.grass?grass:apron,0,0,.052,r.width+15,r.length+28);
+      if(!r.grass) path(apron,0,0,.052,r.width+15,r.length+28);
       path(r.grass?grass:asphalt,0,0,.083,r.width,r.length);
       if(r.grass) {
         for(const s of [-1,1]) for(const dir of [-1,1]) for(let i=0;i<5;i++) path(white,dir*(r.length/2-i*40),s*r.width*.5,.17,1.3,1.3,.09);

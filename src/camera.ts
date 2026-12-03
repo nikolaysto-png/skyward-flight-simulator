@@ -3,7 +3,8 @@ import { surfaceHeight } from './geography.ts';
 import { clamp, FORWARD, lag, UP } from './math.ts';
 import type { FlightPhysics } from './physics.ts';
 
-export const views=['Chase','Cinematic','Fixed rear','Forward','Fly-by'];
+import { cockpitView } from './flight-deck.ts';
+export const views=['Chase','Cinematic','Fixed rear','Forward','Fly-by','Cockpit'];
 export class FlightCamera {
   mode=0;
   distance=1;
@@ -39,12 +40,18 @@ export class FlightCamera {
     const base=l*1.67*this.distance+9;
     const dir=Math.atan2(this.fwd.x,-this.fwd.z);
     let up=base*.31;
-    if(this.mode===3) {
+    if(this.mode===cockpitView) {
+      const a=f.aircraft;
+      this.eye.copy(this.offset.set(0,a.gear.height*.58,-a.length*(a.engine.kind==='jet'?.39:.12))).applyQuaternion(q).add(world);
+      this.target.copy(this.eye).addScaledVector(this.fwd,100);
+      c.up.set(0,1,0).applyQuaternion(q);
+    } else if(this.mode===3) {
       this.eye.copy(world).addScaledVector(this.fwd,l*.48);
       this.eye.y+=l*.085;
       this.target.copy(this.eye).addScaledVector(this.fwd,100);
       this.camera.up.set(0,1,0).applyQuaternion(q);
     } else if(this.mode===4) {
+      c.up.copy(UP);
       if(!this.flybyActive||this.flyby.distanceToSquared(world)>(l*7+350)**2) {
         this.flyby.copy(world).addScaledVector(this.fwd,l*4+Math.max(52,f.tele.speed*2))
           .addScaledVector(this.right,l*3+25);
@@ -68,7 +75,7 @@ export class FlightCamera {
       this.camera.up.copy(UP);
     }
     this.eye.y=Math.max(this.eye.y,surfaceHeight(this.eye.x,this.eye.z)+1.2);
-    if(this.resetPending||this.mode===3) {
+    if(this.resetPending||this.mode===3||this.mode===cockpitView) {
       c.position.copy(this.eye).sub(origin);
       this.velocity.set(0,0,0);
       this.look.copy(this.target);
@@ -82,7 +89,7 @@ export class FlightCamera {
     }
     c.position.y=Math.max(c.position.y,surfaceHeight(c.position.x+origin.x,c.position.z+origin.z)+1.1);
     c.lookAt(this.offset.copy(this.look).sub(origin));
-    const fov=this.mode===4?42:this.mode===3?66:clamp(48+f.tele.speed*.054,48,70);
+    const fov=this.mode===4?42:this.mode===cockpitView?72:this.mode===3?66:clamp(48+f.tele.speed*.054,48,70);
     c.fov=lag(c.fov,fov,dt,.4); c.updateProjectionMatrix();
   }
   shift(delta:Vector3) {this.camera.position.sub(delta);}

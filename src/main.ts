@@ -1,4 +1,5 @@
 import './style.css';
+import { cockpitView, paintDeck, FlightChecklist } from './flight-deck.ts';
 import { fleet } from './aircraft/index.ts';
 import { FlightAudio } from './audio.ts';
 import { Autopilot } from './autopilot.ts';
@@ -13,11 +14,11 @@ import { icon, mount } from './ui.ts';
 import { WorldView } from './world.ts';
 
 interface Prefs {
-  aircraft:number; mode:number; start:number; weather:number; time:number; fuel:number;
+  aircraft:number; mode:number; start:number; weather:number; time:number; fuel:number; payload:number;
   assist:boolean; graphics:number; scale:number; invert:boolean; crosswind:boolean; shake:boolean;
   debug:boolean; audio:boolean; volume:number; nav:NavSettings;
 }
-const baseline:Prefs={aircraft:1,mode:0,start:0,weather:1,time:1,fuel:60,assist:false,graphics:1,scale:2,
+const baseline:Prefs={aircraft:1,mode:0,start:0,weather:1,time:1,fuel:60,payload:100,assist:false,graphics:1,scale:2,
   invert:false,crosswind:false,shake:true,debug:false,audio:true,volume:72,
   nav:{from:0,to:1,departure:0,arrival:0,via:[],markers:false}};
 function persisted():Prefs {
@@ -25,7 +26,7 @@ function persisted():Prefs {
   try {
     const raw=JSON.parse(localStorage.getItem('skyward-settings-v1')??'null');
     if(!raw||typeof raw!=='object') return defaults;
-    const max:Partial<Record<keyof Prefs,number>>={aircraft:4,mode:6,start:3,weather:6,time:3,fuel:100,graphics:3,scale:3,volume:100};
+    const max:Partial<Record<keyof Prefs,number>>={aircraft:fleet.length-1,mode:6,start:3,weather:6,time:3,fuel:100,graphics:3,scale:3,volume:100};
     for(const k of Object.keys(defaults) as (keyof Prefs)[]) {
       if(k==='nav') continue;
       if(typeof defaults[k]==='boolean'&&typeof raw[k]==='boolean') Object.assign(defaults,{[k]:raw[k]});
@@ -62,6 +63,7 @@ const scales=[.70,.85,1,1.25];
 const noMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const app=$('app');
 mount(app);
+const checklist=new FlightChecklist($('check-items'),$('check-summary'));
 let flight:FlightPhysics|undefined;
 let nav=new Navigation(prefs.nav,fleet[prefs.aircraft]);
 let draft:Navigation|undefined;
@@ -111,7 +113,7 @@ function dismissOverlay() {
   setOverlay(previousOverlay);
 }
 function drawers() {
-  for(const id of ['engines-panel','ap-panel']) $(id).hidden=true;
+  for(const id of ['engines-panel','ap-panel','checklist-panel']) $(id).hidden=true;
 }
 function openDrawer(id:string) {
   const wasHidden=$(id).hidden;
@@ -131,6 +133,7 @@ function setupFields() {
   const settings:Record<string,boolean>={'setup-assist':prefs.assist,'setting-assist':prefs.assist,'setting-invert':prefs.invert,
     'setting-crosswind':prefs.crosswind,'setting-shake':prefs.shake,'setting-debug':prefs.debug,'setting-audio':prefs.audio};
   for(const [id,on] of Object.entries(settings))input(id).checked=on;
+  input('setup-payload').value=String(prefs.payload);
   input('setup-fuel').value=String(prefs.fuel);
   input('setting-volume').value=String(prefs.volume);
   set('setting-volume-value',prefs.volume+'%');
@@ -145,8 +148,13 @@ function updateStart() {
   if(prefs.mode===0) select('setup-position').value=String(prefs.start);
   else select('setup-position').value=String([0,1,0,2,3,0,2][prefs.mode]);
 }
+function payloadKg() {
+  const a=fleet[prefs.aircraft];
+  return Math.floor(Math.min(a.payload,a.maxMass-a.empty-a.fuel*prefs.fuel/100)*prefs.payload/100);
+}
 function updateFuel() {
-  const a=fleet[prefs.aircraft],loaded=Math.round(Math.min(a.maxMass,a.empty+a.payload+a.fuel*prefs.fuel/100));
+  const a=fleet[prefs.aircraft],loaded=Math.round(Math.min(a.maxMass,a.empty+payloadKg()+a.fuel*prefs.fuel/100));
+  set('payload-value',int.format(payloadKg())+' kg');
   set('fuel-pct',prefs.fuel+'%');
   set('fuel-weight',int.format(loaded)+' kg estimated takeoff weight');
 }
@@ -154,13 +162,12 @@ function chooseAircraft(i:number) {
   prefs.aircraft=(i+fleet.length)%fleet.length;
   const a=fleet[prefs.aircraft];
   if(!game) {nav.plan(a);if(!fatal) world.loadAircraft(a,false);}
-  const labels=['AIR TRACTOR  •  AGRICULTURAL TURBOPROP','CESSNA 208  •  UTILITY TURBOPROP','MIKOYAN  •  TWIN-ENGINE FIGHTER','BOEING  •  PASSENGER JET','BOEING  •  HEAVY CARGO JET'];
-  set('plane-name',['Air Tractor AT-802','Grand Caravan','MiG-29 Fulcrum','737-800','C-17 Globemaster III'][prefs.aircraft]);
-  set('plane-category',labels[prefs.aircraft]);
+  set('plane-name',a.name);
+  set('plane-category',a.type.toUpperCase());
   set('plane-description',a.description);
   set('plane-span',a.span.toFixed(1)+' m');
   set('plane-speed',Math.round(a.speeds.cruise/KNOT)+' kt');
-  set('plane-engine',a.engine.positions.length+' × '+(a.engine.kind==='prop'?'turboprop':'turbofan'));
+  set('plane-engine',a.engine.positions.length+' × '+(a.engine.kind==='prop'?(a.engine.piston?'piston':'turboprop'):'turbofan'));
   set('plane-mass',int.format(a.maxMass)+' kg');
   document.querySelectorAll<HTMLButtonElement>('[data-aircraft]').forEach((el,j)=>el.setAttribute('aria-pressed',String(j===prefs.aircraft)));
   updateFuel();save();
@@ -217,14 +224,15 @@ function setMissionHint() {
   else if(flight?.parking) missionHint='Press P to release the parking brake. Use Q and E to steer while taxiing.';
   else if(prefs.mode===0&&prefs.start===2) missionHint='En route. Press M for your route or J to hold your current course and altitude.';
   else if(prefs.mode===0&&prefs.start===3) missionHint='On final approach. Follow the localizer and glideslope, then brake after touchdown.';
-  else missionHint='Press Z for takeoff power. Begin rotating with S around '+[72,81,133,145,137][prefs.aircraft]+' kt IAS.';
+  else missionHint='Press Z for takeoff power. Begin rotating with S around '+Math.round(fleet[prefs.aircraft].speeds.approach*.93/KNOT)+' kt IAS.';
 }
 function launch() {
   if(fatal) return;
   const a=fleet[prefs.aircraft];
   nav=new Navigation(prefs.nav,a);
-  const spawn=createSpawn(a,nav,prefs.mode,prefs.start,prefs.fuel/100);
-  flight=new FlightPhysics(a,spawn,prefs.fuel/100);
+  const spawn=createSpawn(a,nav,prefs.mode,prefs.start,prefs.fuel/100,payloadKg());
+  flight=new FlightPhysics(a,spawn,prefs.fuel/100,payloadKg());
+  checklist.reset();select('check-phase').value=String(prefs.mode===4||prefs.mode===0&&prefs.start===3?2:spawn.speed>0?1:0);
   flight.weather=prefs.weather;flight.crosswind=prefs.crosswind;
   nav.findLeg(spawn.position);
   nav.update(flight,false);
@@ -247,7 +255,7 @@ function launch() {
   world.canvas.focus({preventScroll:true});
   keys.clear();keys.controls.throttle=spawn.throttle;
   set('live-name',a.name);set('live-mode',modes[prefs.mode]);
-  set('camera-mode',views[world.rig.mode]);
+  syncCamera();
   setMissionHint();set('flight-hint',missionHint);
   apValues();buildEnginePanel(flight);
   audio.enabled=prefs.audio;audio.volume=prefs.volume/100;audio.reset();audio.start();
@@ -290,7 +298,13 @@ function toggleAP() {
   apValues();
 }
 function cycleCamera() {
-  world.rig.cycle();set('camera-mode',views[world.rig.mode]);
+  world.rig.cycle();syncCamera();
+}
+function syncCamera() {
+  const cockpit=world.rig.mode===cockpitView;
+  $('flight').classList.toggle('cockpit',cockpit);$('cockpit-panel').hidden=!cockpit;
+  set('camera-mode',views[world.rig.mode]);
+  if(cockpit&&flight) paintDeck($<HTMLCanvasElement>('cockpit-gauges'),flight);
 }
 function flightKey(key:string) {
   const f=flight;if(!f) return;
@@ -315,6 +329,9 @@ function flightKey(key:string) {
       else toast('Afterburner unavailable');
       break;
     case 'KeyI': allEngines();break;
+    case 'Digit1':
+      world.rig.mode=world.rig.mode===cockpitView?0:cockpitView;world.rig.reset();syncCamera();break;
+    case 'KeyU': openChecklist();break;
     case 'KeyC': cycleCamera();break;
     case 'KeyM': openMap();break;
     case 'KeyH': $('instruments').hidden=!$('instruments').hidden;break;
@@ -382,6 +399,8 @@ fullMap.onWaypoint=(x,z)=>{
 
 function hud(f:FlightPhysics) {
   const t=f.tele, g=nav.guidance;
+  if(world.rig.mode===cockpitView) paintDeck($<HTMLCanvasElement>('cockpit-gauges'),f);
+  if(!$('checklist-panel').hidden) checklist.update(Number(select('check-phase').value),f);
   set('ias',Math.round(t.ias/KNOT).toString().padStart(3,'0'));
   set('gs',Math.round(t.groundSpeed/KNOT));
   set('mach',t.mach.toFixed(2));
@@ -520,6 +539,7 @@ for(const prefix of ['setup','setting']) {
   choice(prefix+'-time',n=>{prefs.time=n;setupFields();environment();});
   check(prefix+'-assist',n=>{prefs.assist=n;setupFields();save();});
 }
+slider('setup-payload',n=>{prefs.payload=n;updateFuel();save();});
 slider('setup-fuel',n=>{prefs.fuel=n;updateFuel();save();});
 choice('setting-gfx',n=>{prefs.graphics=n;updateGraphics();});
 choice('setting-scale',n=>{prefs.scale=n;updateGraphics();});
@@ -529,6 +549,12 @@ check('setting-shake',n=>{prefs.shake=n;environment();});
 check('setting-debug',n=>{prefs.debug=n;save();});
 check('setting-audio',n=>{prefs.audio=audio.enabled=n;if(n&&game)audio.start();save();});
 slider('setting-volume',n=>{prefs.volume=n;audio.volume=n/100;set('setting-volume-value',n+'%');save();});
+function openChecklist() {
+  openDrawer('checklist-panel');
+  if(flight) checklist.update(Number(select('check-phase').value),flight);
+}
+click('hud-checklist',openChecklist);click('deck-checks',openChecklist);
+click('deck-ap',()=>{openDrawer('ap-panel');apValues();});
 click('hud-camera',cycleCamera);click('hud-map',openMap);click('minimap-button',openMap);
 click('hud-pause',()=>setOverlay('pause-overlay'));
 click('full-controls',()=>setOverlay('controls-overlay'));

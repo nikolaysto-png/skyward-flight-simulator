@@ -1,3 +1,4 @@
+import { cockpitView } from './flight-deck.ts';
 import * as T from 'three';
 import { type Airframe, buildModel } from './aircraft/model.ts';
 import type { Aircraft } from './aircraft/types.ts';
@@ -121,6 +122,8 @@ export class WorldView {
   private clock=0;
   private shadowCenter=new T.Vector3();
   private live=false;
+  private previewYaw=0;
+  private previewPitch=0;
   private previewFrame=0;
   private renderedFrames=0;
   private readonly showcase=new T.Vector3(39400,1630,61600);
@@ -135,6 +138,15 @@ export class WorldView {
     this.canvas.setAttribute('aria-label','3D flight viewport');
     this.canvas.tabIndex=-1;
     host.append(this.canvas);
+    this.canvas.addEventListener('pointerdown',event=>{
+      if(this.live||event.button!==0) return;
+      this.canvas.setPointerCapture(event.pointerId);
+    });
+    this.canvas.addEventListener('pointermove',event=>{
+      if(this.live||!this.canvas.hasPointerCapture(event.pointerId)) return;
+      this.previewYaw+=event.movementX*.009;
+      this.previewPitch=T.MathUtils.clamp(this.previewPitch+event.movementY*.006,-.78,.78);
+    });
     this.rig=new FlightCamera(this.camera,this.canvas,isLive);
     this.scene.fog=new T.Fog('#abbfc4',6000,65000);
     this.sky=new T.Mesh(new T.SphereGeometry(93000,64,32),new T.ShaderMaterial({uniforms:this.skyUniforms,vertexShader:skyVert,fragmentShader:skyFrag,side:T.BackSide,depthWrite:false,fog:false}));
@@ -256,7 +268,7 @@ export class WorldView {
     const l=Math.max(a.span,a.length);
     model.root.visible=true;
     model.root.position.copy(this.showcase).sub(this.origin);
-    model.root.rotation.set(.019+Math.sin(this.clock*.55)*.018,-.22+Math.sin(this.clock*.30)*.21,-.076,'YXZ');
+    model.root.rotation.set(this.previewPitch+.019+Math.sin(this.clock*.55)*.018,this.previewYaw-.22+Math.sin(this.clock*.30)*.21,-.076,'YXZ');
     const angle=Math.sin(this.clock*.29)*.145;
     this.camera.position.copy(model.root.position).add(this.temp.set(l*(1.21+angle),l*.315,-l*(1.045-angle)));
     this.camera.up.copy(UP);
@@ -276,7 +288,7 @@ export class WorldView {
     this.q.slerpQuaternions(f.previousRotation,f.rotation,alpha);
     model.root.position.copy(this.rendered).sub(this.origin);
     model.root.quaternion.copy(this.q);
-    model.root.visible=this.rig.mode!==3;
+    model.root.visible=this.rig.mode!==3&&this.rig.mode!==cockpitView;
     model.update(dt,f);
     this.rig.update(dt,f,this.rendered,this.q,this.origin);
     this.markers.visible=nav.settings.markers;

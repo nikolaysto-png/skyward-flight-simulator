@@ -29,7 +29,7 @@ export class FlightPhysics {
   readonly payload:number;
   mass=0; fuel=0; initialFuel=0; time=0; distance=0; maxAlt=0; maxSpeed=0; landingRate:number|null=null;
   gear=1; gearDown=true; gearDamage=false; flaps=0; flapStage=0; trim=0; parking=false; reverse=false; afterburn=false; crashed=false;
-  throttle=0; weather=1; crosswind=false;
+  throttle=0; weather=1; crosswind=false; windScale=1; thrustVectorLock=false;
   private readonly inverse=new Quaternion();
   private readonly delta=new Quaternion();
   private readonly force=new Vector3();
@@ -120,6 +120,8 @@ export class FlightPhysics {
     this.gear=lag(this.gear,Number(this.gearDown),dt,1);
     if(!wasContact) this.reverse=false;
     sampleWind(this.wind,this.weather,this.crosswind,this.time,this.position);
+    this.wind.multiplyScalar(this.windScale);
+    if(this.aircraft.engine.thrustVectoring&&this.thrustVectorLock)this.axes.pitch=clamp(this.axes.pitch+this.axes.yaw*.82,-1,1);
     const rho=density(this.position.y);
     const speed=this.flow.copy(this.velocity).sub(this.wind).length();
     const mach=speed/soundSpeed(this.position.y);

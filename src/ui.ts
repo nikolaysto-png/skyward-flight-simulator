@@ -135,7 +135,7 @@ export function mount(app:HTMLElement) {
     </div>
     <div class="side-drawer" id="engines-panel" hidden><header><h2>Engine controls</h2><button class="icon-button" data-drawer="engines-panel" aria-label="Close engine panel">${icon('close',16)}</button></header>
       <label class="fuel-field" for="engine-throttle"><span>Master throttle</span><strong id="engine-master"></strong><input type="range" min="0" max="100" value="0" id="engine-throttle"></label>
-      <div id="engine-list"></div><div class="drawer-actions"><button class="secondary" type="button" id="engine-all">Toggle all engines</button><button class="secondary" type="button" id="engine-boost"></button></div>
+      <div id="engine-list"></div><div class="drawer-actions"><button class="secondary" type="button" id="engine-all">Toggle all engines</button><button class="secondary" type="button" id="engine-boost"></button><button class="secondary" type="button" id="engine-vector" hidden>Vector lock (Y)</button></div>
     </div>
     <div class="side-drawer" id="ap-panel" hidden><header><h2>Autopilot</h2><button class="icon-button" data-drawer="ap-panel" aria-label="Close autopilot panel">${icon('close',16)}</button></header>
       <button class="launch" type="button" id="ap-engage"></button><div class="split-fields"><label class="field"><span>Lateral mode</span><select id="ap-lateral"><option value="heading">Heading</option><option value="route">Route / waypoints</option><option value="approach">Approach</option></select></label>
@@ -155,7 +155,8 @@ export function mount(app:HTMLElement) {
     ${select('setting-gfx','Graphics quality',graphics.map(g=>g.name))}${select('setting-scale','Render resolution',['70%','85%','100%','125%'])}
     ${select('setting-weather','Weather preset',climates.map(c=>c.name))}${select('setting-time','Time of day',daylight.map(d=>d.name))}
     <label class="switch-row"><strong>Invert pitch</strong><input class="switch" type="checkbox" id="setting-invert"></label>
-    <label class="switch-row"><strong>Landing crosswind</strong><input class="switch" type="checkbox" id="setting-crosswind"></label>
+    <label class="fuel-field" for="setting-wind"><span>Wind strength</span><strong id="setting-wind-value">100%</strong><input id="setting-wind" type="range" min="0" max="200" value="100"><small>0% calm · 100% preset · 200% severe</small></label>
+    <label class="switch-row"><strong>Landing crosswind boost</strong><input class="switch" type="checkbox" id="setting-crosswind"></label>
     <label class="switch-row"><strong>Camera shake</strong><input class="switch" type="checkbox" id="setting-shake"></label>
     <label class="switch-row"><strong>Flight assistance</strong><input class="switch" type="checkbox" id="setting-assist"></label>
     <label class="switch-row"><strong>Simulation audio</strong><input class="switch" type="checkbox" id="setting-audio"></label>

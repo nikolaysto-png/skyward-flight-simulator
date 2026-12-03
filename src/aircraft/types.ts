@@ -22,6 +22,7 @@ export interface Aircraft {
     piston?: boolean;
     power: number;
     afterburn?: number;
+    thrustVectoring?: boolean;
     reverse?: boolean;
     positions: Point[];
     spool: number;

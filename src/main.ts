@@ -15,18 +15,18 @@ import { WorldView } from './world.ts';
 
 interface Prefs {
   aircraft:number; mode:number; start:number; weather:number; time:number; fuel:number; payload:number;
-  assist:boolean; graphics:number; scale:number; invert:boolean; crosswind:boolean; shake:boolean;
+  assist:boolean; graphics:number; scale:number; invert:boolean; crosswind:boolean; shake:boolean; windScale:number;
   debug:boolean; audio:boolean; volume:number; nav:NavSettings;
 }
 const baseline:Prefs={aircraft:1,mode:0,start:0,weather:1,time:1,fuel:60,payload:100,assist:false,graphics:1,scale:2,
-  invert:false,crosswind:false,shake:true,debug:false,audio:true,volume:72,
+  invert:false,crosswind:false,shake:true,windScale:100,debug:false,audio:true,volume:72,
   nav:{from:0,to:1,departure:0,arrival:0,via:[],markers:false}};
 function persisted():Prefs {
   const defaults=structuredClone(baseline);
   try {
     const raw=JSON.parse(localStorage.getItem('skyward-settings-v1')??'null');
     if(!raw||typeof raw!=='object') return defaults;
-    const max:Partial<Record<keyof Prefs,number>>={aircraft:fleet.length-1,mode:6,start:3,weather:6,time:3,fuel:100,graphics:3,scale:3,volume:100};
+    const max:Partial<Record<keyof Prefs,number>>={aircraft:fleet.length-1,mode:6,start:3,weather:7,time:3,fuel:100,graphics:3,scale:3,volume:100,windScale:200};
     for(const k of Object.keys(defaults) as (keyof Prefs)[]) {
       if(k==='nav') continue;
       if(typeof defaults[k]==='boolean'&&typeof raw[k]==='boolean') Object.assign(defaults,{[k]:raw[k]});
@@ -135,6 +135,8 @@ function setupFields() {
   for(const [id,on] of Object.entries(settings))input(id).checked=on;
   input('setup-payload').value=String(prefs.payload);
   input('setup-fuel').value=String(prefs.fuel);
+  input('setting-wind').value=String(prefs.windScale);
+  set('setting-wind-value',prefs.windScale+'%');
   input('setting-volume').value=String(prefs.volume);
   set('setting-volume-value',prefs.volume+'%');
   setRunways('setup-runway',airport,approach?prefs.nav.arrival:prefs.nav.departure);
@@ -177,7 +179,7 @@ function environment() {
     world.environment(prefs.weather,prefs.time);
     world.rig.shake=prefs.shake;
   }
-  if(flight) {flight.weather=prefs.weather;flight.crosswind=prefs.crosswind;}
+  if(flight) {flight.weather=prefs.weather;flight.crosswind=prefs.crosswind;flight.windScale=prefs.windScale/100;}
   save();
 }
 function updateGraphics() {if(!fatal)world.setGraphics(prefs.graphics,scales[prefs.scale]);save();}
@@ -192,6 +194,7 @@ function buildEnginePanel(f:FlightPhysics) {
     click('engine-switch-'+i,()=>{f.engines[i].running=!f.engines[i].running;});
   }
   button('engine-boost').hidden=!f.aircraft.engine.reverse&&!f.aircraft.engine.afterburn;
+  button('engine-vector').hidden=!f.aircraft.engine.thrustVectoring;
   engineValues(f);
 }
 function engineValues(f:FlightPhysics) {
@@ -203,6 +206,7 @@ function engineValues(f:FlightPhysics) {
   });
   if(f.aircraft.engine.afterburn) set('engine-boost',f.afterburn?'Afterburner on':'Afterburner off');
   else set('engine-boost',f.reverse?'Reverse engaged':'Reverse thrust');
+  if(f.aircraft.engine.thrustVectoring)set('engine-vector',f.thrustVectorLock?'Vector lock on (Y)':'Vector lock off (Y)');
 }
 function apValues() {
   const f=flight;if(!f) return;
@@ -233,7 +237,7 @@ function launch() {
   const spawn=createSpawn(a,nav,prefs.mode,prefs.start,prefs.fuel/100,payloadKg());
   flight=new FlightPhysics(a,spawn,prefs.fuel/100,payloadKg());
   checklist.reset();select('check-phase').value=String(prefs.mode===4||prefs.mode===0&&prefs.start===3?2:spawn.speed>0?1:0);
-  flight.weather=prefs.weather;flight.crosswind=prefs.crosswind;
+  flight.weather=prefs.weather;flight.crosswind=prefs.crosswind;flight.windScale=prefs.windScale/100;
   nav.findLeg(spawn.position);
   nav.update(flight,false);
   ap=new Autopilot();ap.capture(flight);
@@ -327,6 +331,9 @@ function flightKey(key:string) {
     case 'KeyT':
       if(f.aircraft.engine.afterburn) {f.afterburn=!f.afterburn;toast(f.afterburn?'Afterburners armed':'Afterburners off');}
       else toast('Afterburner unavailable');
+      break;
+    case 'KeyY':
+      if(f.aircraft.engine.thrustVectoring) {f.thrustVectorLock=!f.thrustVectorLock;toast(f.thrustVectorLock?'Thrust vector lock engaged':'Thrust vector lock disengaged');}
       break;
     case 'KeyI': allEngines();break;
     case 'Digit1':
@@ -545,6 +552,7 @@ choice('setting-gfx',n=>{prefs.graphics=n;updateGraphics();});
 choice('setting-scale',n=>{prefs.scale=n;updateGraphics();});
 check('setting-invert',n=>{prefs.invert=n;save();});
 check('setting-crosswind',n=>{prefs.crosswind=n;environment();});
+slider('setting-wind',n=>{prefs.windScale=n;set('setting-wind-value',n+'%');environment();});
 check('setting-shake',n=>{prefs.shake=n;environment();});
 check('setting-debug',n=>{prefs.debug=n;save();});
 check('setting-audio',n=>{prefs.audio=audio.enabled=n;if(n&&game)audio.start();save();});
@@ -562,6 +570,7 @@ click('hud-engines',()=>openDrawer('engines-panel'));
 click('hud-ap',()=>{openDrawer('ap-panel');apValues();});
 slider('engine-throttle',n=>{keys.controls.throttle=n/100;ap.autothrottle=false;});
 click('engine-all',allEngines);click('engine-boost',boost);
+click('engine-vector',()=>flightKey('KeyY'));
 click('ap-engage',toggleAP);
 click('ap-capture',()=>{if(flight){ap.capture(flight);apValues();toast('Current flight targets captured');}});
 select('ap-lateral').addEventListener('change',()=>{ap.lateral=select('ap-lateral').value;});

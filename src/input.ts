@@ -5,7 +5,7 @@ export const keyGroups: [string,string][][] = [
   [['F / V','Extend / retract flaps'],['G','Toggle landing gear'],['B / P','Wheel / parking brake'],['T / R','Afterburner / reverse thrust'],['I','Toggle all engines']],
   [['C','Cycle camera'],['1','Cockpit / chase view'],['U','Flight checklist'],['M','Navigation map'],['H','Toggle HUD'],['J','Toggle autopilot'],['K','Restart current flight'],['Esc','Pause / back']]
 ];
-const watches=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ControlLeft','KeyX','KeyZ','KeyB','KeyP','KeyG','KeyF','KeyV','KeyR','KeyT','KeyI','KeyC','Digit1','KeyU','KeyM','KeyH','KeyJ','KeyK','Escape','BracketLeft','BracketRight']);
+const watches=new Set(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ControlLeft','KeyX','KeyZ','KeyB','KeyP','KeyG','KeyF','KeyV','KeyR','KeyT','KeyY','KeyI','KeyC','Digit1','KeyU','KeyM','KeyH','KeyJ','KeyK','Escape','BracketLeft','BracketRight']);
 export class Keyboard {
   private keys=new Set<string>();
   readonly controls:Controls={pitch:0,roll:0,yaw:0,throttle:0,brake:0};

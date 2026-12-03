@@ -1,13 +1,14 @@
 import { Vector3 } from 'three';
 
 export const climates = [
-  {name:'Clear skies', detail:'Unrestricted visibility', wind:[0,0], gust:0, cover:.13, visibility:63000},
+  {name:'Calm', detail:'Almost no wind', wind:[0,0], gust:.2, cover:.13, visibility:63000},
   {name:'Partly cloudy', detail:'Light coastal breeze', wind:[3,1], gust:.2, cover:.38, visibility:56000},
   {name:'Overcast', detail:'High cloud ceiling', wind:[5,-2], gust:.45, cover:.83, visibility:38000},
-  {name:'Strong winds', detail:'Gusty easterlies', wind:[-15,4], gust:2.7, cover:.34, visibility:52000},
+  {name:'Strong winds', detail:'Gusty easterlies', wind:[-23,5], gust:7, cover:.34, visibility:52000},
   {name:'Fog', detail:'Low visibility', wind:[2,1], gust:.2, cover:.67, visibility:4000},
   {name:'Light turbulence', detail:'Variable wind', wind:[6,3], gust:3.3, cover:.43, visibility:44000},
-  {name:'Stormy', detail:'Heavy cloud and gusts', wind:[15,-8], gust:6.3, cover:.97, visibility:12000}
+  {name:'Stormy', detail:'Heavy cloud and gusts', wind:[24,-11], gust:13, cover:.97, visibility:12000},
+  {name:'Extreme winds',detail:'Severe crosswind and violent gusts',wind:[-38,17],gust:22,cover:.80,visibility:18000}
 ];
 export const daylight = [
   { name:'Sunrise', sky:'#667f95', horizon:'#efd2a3', sun:'#ffbf81', light:2.05, ambient:1.27, angle:.14, az:-.85 },

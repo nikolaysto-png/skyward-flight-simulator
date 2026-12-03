@@ -158,7 +158,7 @@ export interface Airframe {
 }
 export function buildModel(a:Aircraft):Airframe {
   const root=new T.Group();
-  const skin=mat(a.id==='tractor'?'#f7ba34':a.id==='fulcrum'?'#80938b':a.id==='globemaster'?'#aab0a6':'#f1efe4');
+  const skin=mat(a.id==='tractor'?'#f7ba34':a.id==='fulcrum'?'#80938b':a.id==='su35'?'#aab7bb':a.id==='globemaster'?'#aab0a6':'#f1efe4');
   const accent=mat(a.paint,.24,.47);
   const deep=mat(a.id==='tractor'?'#384754':a.id==='fulcrum'?'#62726e':a.id==='boeing'?'#216879':a.id==='globemaster'?'#7b857e':'#cac9bd');
   const tailSurfaces:{pivot:T.Group;axis:T.Vector3;rudder:boolean}[]=[];
@@ -248,7 +248,7 @@ export function buildModel(a:Aircraft):Airframe {
     fin(root,white,0,1.12,-.06,.38,.16,.28,.40);
     titleDecal(root,'SKYWARD','#a9311e',.86,-.04,.00,2.80);
     propeller(.20,-5.30,1.39,4);
-  } else if(a.id==='fulcrum') {
+  } else if(a.id==='fulcrum'||a.id==='su35') {
     shell(root,[[-8.75,.035,.038,.12],[-7.75,.38,.31,.16],[-6.50,.62,.46,.22],[-4.2,.82,.66,.28],
       [-2.4,1.04,.75,.18],[-.35,1.08,.69,.14],[3.5,.87,.57,.02],[6.72,.47,.29,.02],[7.3,.09,.07,.02]],skin);
     ball(root,glass,[0,.80,-3.65],[.63,.66,1.90]);

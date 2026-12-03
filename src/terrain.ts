@@ -3,18 +3,6 @@ import { airports, coast, forest, hash, heightAt, noise, river, terrainPalette }
 import { clamp } from './math.ts';
 
 const groundMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.97});
-groundMaterial.onBeforeCompile=(shader)=>{
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 landPosition;')
-    .replace('#include <begin_vertex>','#include <begin_vertex>\nlandPosition = vec3(uv.x, position.y, uv.y);');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 landPosition;')
-    .replace('#include <color_fragment>',`#include <color_fragment>
-      vec2 footprint = fwidth(landPosition.xz);
-      float filterGrain = 1.0-smoothstep(0.7,2.7,dot(footprint,vec2(.24,.374)));
-      float grains = filterGrain*sin(landPosition.x*0.24+sin(landPosition.z*0.13))*sin(landPosition.z*0.374);
-      float rows = sin(landPosition.x*0.35+landPosition.z*0.19)*(1.0-smoothstep(.7,2.7,dot(footprint,vec2(.35,.19))));
-      float fadeDetail=1.0-smoothstep(1500.0, 6200.0, length(vViewPosition));
-      diffuseColor.rgb *= 1.0+fadeDetail*(0.062*grains+0.026*rows);`);
-};
 const unitBox=new T.BoxGeometry(1,1,1);
 const trunkMat=new T.MeshStandardMaterial({color:'#5d5140',roughness:1});
 const foliage=new T.MeshStandardMaterial({color:'#ffffff',roughness:1,flatShading:true});
@@ -243,3 +231,4 @@ export class Terrain {
     if(this.pool.length<36) this.pool.push(group);
   }
 }
+
